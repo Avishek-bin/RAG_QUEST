@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from langchain_community.document_loaders import (
     DirectoryLoader,
     PDFPlumberLoader,
@@ -9,14 +11,14 @@ from langchain_community.document_loaders import (
 def load_documents(folder):
     loaders = [
         DirectoryLoader(
-            folder, 
-            glob="**/*.pdf", 
+            folder,
+            glob="**/*.pdf",
             loader_cls=PDFPlumberLoader
         ),
         DirectoryLoader(
-        folder, 
-        glob="**/*.docx", 
-        loader_cls=UnstructuredWordDocumentLoader
+            folder,
+            glob="**/*.docx",
+            loader_cls=UnstructuredWordDocumentLoader
         ),
         DirectoryLoader(
             folder,
@@ -34,7 +36,7 @@ def load_documents(folder):
 
     for loader in loaders:
         for doc in loader.lazy_load():
-            filename = doc.metadata["source"].split("/")[-1]
+            filename = Path(doc.metadata["source"]).name
             page = doc.metadata.get("page")
 
             if page is not None:
