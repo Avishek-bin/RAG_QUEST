@@ -1,6 +1,10 @@
 # RAG_QUEST
 
 
+
+## Project Folder Structure
+
+RAG_QUEST/
 │
 ├── app/
 │   ├── main.py
