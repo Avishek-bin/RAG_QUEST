@@ -5,6 +5,11 @@ from langchain_community.document_loaders import (
 )
 
 
+def email_metadata(record, metadata):
+    metadata["citation"] = f"[EMAIL: {record['email_id']}]"
+    return metadata
+
+
 def load_emails(folder):
     loaders = [
         DirectoryLoader(
@@ -20,7 +25,8 @@ def load_emails(folder):
             loader_cls=JSONLoader,
             loader_kwargs={
                 "jq_schema": ".[]",
-                "text_content": False
+                "text_content": False,
+                "metadata_func": email_metadata
             }
         )
     ]
