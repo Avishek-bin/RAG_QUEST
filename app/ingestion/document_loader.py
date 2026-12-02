@@ -5,27 +5,25 @@ from langchain_community.document_loaders import (
     TextLoader
 )
 
+
 def load_documents(folder):
     loaders = [
         DirectoryLoader(
-            folder,
-            glob="**/*.pdf",
+            folder, 
+            glob="**/*.pdf", 
             loader_cls=PDFPlumberLoader
         ),
-
         DirectoryLoader(
-            folder,
-            glob="**/*.docx",
-            loader_cls=UnstructuredWordDocumentLoader
+        folder, 
+        glob="**/*.docx", 
+        loader_cls=UnstructuredWordDocumentLoader
         ),
-
         DirectoryLoader(
             folder,
             glob="**/*.txt",
             loader_cls=TextLoader,
             loader_kwargs={"encoding": "utf-8"}
         ),
-
         DirectoryLoader(
             folder,
             glob="**/*.md",
@@ -35,4 +33,13 @@ def load_documents(folder):
     ]
 
     for loader in loaders:
-        yield from loader.lazy_load()
+        for doc in loader.lazy_load():
+            filename = doc.metadata["source"].split("/")[-1]
+            page = doc.metadata.get("page")
+
+            if page is not None:
+                doc.metadata["citation"] = f"[DOC: {filename}#p{page + 1}]"
+            else:
+                doc.metadata["citation"] = f"[DOC: {filename}]"
+
+            yield doc
