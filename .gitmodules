@@ -1,0 +1,3 @@
+[submodule "mwi_dataset"]
+	path = mwi_dataset
+	url = https://github.com/Application-Club-MNNIT/mwi_dataset.git
