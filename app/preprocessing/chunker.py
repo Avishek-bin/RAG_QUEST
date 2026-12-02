@@ -8,4 +8,4 @@ def split_documents(documents):
     )
 
     for doc in documents:
-        yield from splitter.split_documents([doc])
+        yield from splitter.split_documents([doc]
