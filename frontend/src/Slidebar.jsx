@@ -63,7 +63,38 @@ export default function Sidebar({
           </span>
         </div>
 
-        
+        <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3 space-y-2">
+          <div className="flex items-center justify-between text-slate-300 font-medium">
+            <span className="flex items-center gap-1.5">
+              <Database className="w-3.5 h-3.5 text-indigo-400" />
+              Dataset & Index
+            </span>
+            <button
+              onClick={() => onIngest(false)}
+              disabled={ingesting}
+              title="Run incremental ingestion"
+              className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${ingesting ? "animate-spin" : ""}`}
+              />
+              {ingesting ? "Syncing..." : "Sync"}
+            </button>
+          </div>
+
+          
+
+          {docStatus?.total_files === 0 && (
+            <button
+              onClick={() => onIngest(false)}
+              disabled={ingesting}
+              className="w-full mt-1 py-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 font-medium flex items-center justify-center gap-1.5"
+            >
+              <FileStack className="w-3.5 h-3.5" />
+              {ingesting ? "Ingesting Dataset..." : "Ingest Dataset Now"}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
