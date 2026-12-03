@@ -113,6 +113,13 @@ export default function AnswerCard({ investigation, onCitationClick }) {
           accentClass="text-emerald-400"
           onCitationClick={onCitationClick}
         />
+        <SectionList
+          title="Calculations"
+          icon={Calculator}
+          items={answer.calculations}
+          accentClass="text-sky-400"
+          onCitationClick={onCitationClick}
+        />
         
       </div>
 
