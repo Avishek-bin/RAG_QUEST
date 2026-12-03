@@ -95,4 +95,52 @@ def load_emails(folder: Path) -> List[FileLoadResult]:
                 )
             )
 
-            
+      attachments_dir = folder / "attachments"
+    if attachments_dir.is_dir():
+        for att_path in sorted(attachments_dir.iterdir()):
+            if not att_path.is_file():
+                continue
+            sha256 = compute_sha256(att_path)
+            linked_email_id = attachment_to_email.get(att_path.name)
+            try:
+                body = clean_text(att_path.read_text(encoding="utf-8", errors="replace"))
+                citation = (
+                    f"[EMAIL: {linked_email_id}]"
+                    if linked_email_id
+                    else f"[DOC: {att_path.name}]"
+                )
+                record_id = linked_email_id or att_path.name
+                rec = IngestedRecord(
+                    source_id=f"email_attachment:{att_path.name}",
+                    filename=att_path.name,
+                    filepath=str(att_path),
+                    source_type=SourceType.EMAIL,
+                    content=f"Attachment ({att_path.name}) for {record_id}:\n{body}",
+                    citation=citation,
+                    record_id=record_id,
+                    metadata={"email_id": linked_email_id, "attachment": att_path.name},
+                ).ensure_entities()
+                results.append(
+                    FileLoadResult(
+                        filename=att_path.name,
+                        filepath=str(att_path),
+                        source_type=SourceType.EMAIL,
+                        sha256=sha256,
+                        status="ok",
+                        records=[rec],
+                    )
+                )
+            except Exception as exc:
+                logger.warning("Failed to parse attachment %s: %s", att_path, exc)
+                results.append(
+                    FileLoadResult(
+                        filename=att_path.name,
+                        filepath=str(att_path),
+                        source_type=SourceType.EMAIL,
+                        sha256=sha256,
+                        status="error",
+                        error_message=str(exc),
+                    )
+                )
+
+    return results      
