@@ -35,3 +35,25 @@ function TextWithCitations({ text, onCitationClick }) {
   );
 }
 
+function SectionList({ title, icon: Icon, items, accentClass, onCitationClick }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+      <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wider mb-2.5 ${accentClass}`}>
+        <Icon className="w-4 h-4" />
+        {title}
+      </div>
+      <ul className="space-y-2 text-sm text-slate-200 leading-relaxed">
+        {items.map((item, idx) => (
+          <li key={idx} className="flex gap-2">
+            <span className="text-slate-500 select-none">•</span>
+            <div>
+              <TextWithCitations text={item} onCitationClick={onCitationClick} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
