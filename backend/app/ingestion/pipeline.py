@@ -87,7 +87,7 @@ def _record_to_chunks(
     return out
 
 
-    class IngestionPipeline:
+class IngestionPipeline:
     """Coordinates hash-checked multi-format loading, FTS5/telemetry storage, and FAISS build."""
 
     def __init__(
@@ -131,7 +131,6 @@ def _record_to_chunks(
         files_failed = 0
         telemetry_loaded = 0
         errors: List[str] = []
-
 
         for result in load_results:
             prev = manifest.get(result.filepath)

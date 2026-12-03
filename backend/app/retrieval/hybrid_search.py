@@ -51,7 +51,7 @@ class HybridSearchService:
         items_by_id: Dict[str, EvidenceItem] = {}
         methods: Dict[str, List[str]] = {}
 
-                def _accumulate(hits: Sequence[EvidenceItem], weight: float, label: str) -> None:
+        def _accumulate(hits: Sequence[EvidenceItem], weight: float, label: str) -> None:
             for rank, item in enumerate(hits, start=1):
                 key = item.evidence_id
                 scores[key] = scores.get(key, 0.0) + weight * (1.0 / (rrf_k + rank))

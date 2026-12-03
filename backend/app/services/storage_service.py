@@ -324,9 +324,9 @@ class StorageService:
                     load_result.error_message,
                     now_iso,
                 ),
-            )           
+            )
 
-              def store_telemetry_records(self, load_result: FileLoadResult) -> int:
+    def store_telemetry_records(self, load_result: FileLoadResult) -> int:
         """Load structured CSV/NDJSON/log records into dedicated telemetry tables."""
         fname = load_result.filename
         records = load_result.records

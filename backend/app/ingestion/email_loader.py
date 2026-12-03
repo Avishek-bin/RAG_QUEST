@@ -95,7 +95,7 @@ def load_emails(folder: Path) -> List[FileLoadResult]:
                 )
             )
 
-      attachments_dir = folder / "attachments"
+    attachments_dir = folder / "attachments"
     if attachments_dir.is_dir():
         for att_path in sorted(attachments_dir.iterdir()):
             if not att_path.is_file():
@@ -143,4 +143,4 @@ def load_emails(folder: Path) -> List[FileLoadResult]:
                     )
                 )
 
-    return results      
+    return results

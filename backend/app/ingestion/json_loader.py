@@ -93,7 +93,8 @@ def load_json_file(file_path: Path) -> FileLoadResult:
             error_message=str(exc),
         )
 
-        def load_json_logs(folder: Path) -> List[FileLoadResult]:
+
+def load_json_logs(folder: Path) -> List[FileLoadResult]:
     """Load all .json log files in the given folder."""
     if not folder.is_dir():
         return []

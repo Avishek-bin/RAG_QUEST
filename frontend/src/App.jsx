@@ -13,7 +13,7 @@ import {
 } from "./api/client";
 import AnswerCard from "./components/AnswerCard";
 import EvidencePanel from "./components/EvidencePanel";
-import Sidebar from "./components/Sidebar";
+import Sidebar from "./components/Slidebar";
 import SourcePreviewModal from "./components/SourcePreviewModal";
 
 const SAMPLE_PROMPTS = [

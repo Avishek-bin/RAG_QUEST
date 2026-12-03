@@ -92,7 +92,7 @@ def load_docx_file(file_path: Path) -> FileLoadResult:
         )
 
 
-        def load_text_doc_file(file_path: Path) -> FileLoadResult:
+def load_text_doc_file(file_path: Path) -> FileLoadResult:
     """Load Markdown (.md) or plain text (.txt) files preserving line ranges."""
     sha256 = compute_sha256(file_path)
     source_type = (
@@ -146,7 +146,6 @@ def load_docx_file(file_path: Path) -> FileLoadResult:
         )
 
 
-        
 def load_other_documents(folder: Path) -> List[FileLoadResult]:
     """Load all .docx, .md, and .txt files in the documents directory."""
     if not folder.is_dir():
