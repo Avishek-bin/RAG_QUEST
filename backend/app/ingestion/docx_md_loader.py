@@ -144,3 +144,20 @@ def load_docx_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+
+        
+def load_other_documents(folder: Path) -> List[FileLoadResult]:
+    """Load all .docx, .md, and .txt files in the documents directory."""
+    if not folder.is_dir():
+        return []
+    results: List[FileLoadResult] = []
+    for path in sorted(folder.iterdir()):
+        if not path.is_file():
+            continue
+        suffix = path.suffix.lower()
+        if suffix == ".docx":
+            results.append(load_docx_file(path))
+        elif suffix in (".md", ".txt"):
+            results.append(load_text_doc_file(path))
+    return results
