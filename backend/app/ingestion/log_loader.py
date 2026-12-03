@@ -82,3 +82,10 @@ def load_log_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+
+def load_logs(folder: Path) -> List[FileLoadResult]:
+    """Load all .log files inside a directory."""
+    if not folder.is_dir():
+        return []
+    return [load_log_file(path) for path in sorted(folder.glob("*.log"))]
