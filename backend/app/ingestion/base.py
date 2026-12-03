@@ -27,3 +27,33 @@ ENTITY_PATTERNS: Dict[str, re.Pattern[str]] = {
     "email_address": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
     "ip_address": re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
 }
+
+def compute_sha256(file_path: Path) -> str:
+    """Compute SHA-256 hex digest of a file using streaming chunks."""
+    digest = hashlib.sha256()
+    with file_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def clean_text(text: str) -> str:
+    """Normalize whitespace and strip null bytes while preserving line breaks."""
+    cleaned = text.replace("\x00", "")
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+def extract_entities(text: str) -> List[str]:
+    """Extract sorted, deduplicated business entity identifiers from text."""
+    found: set[str] = set()
+    for name, pattern in ENTITY_PATTERNS.items():
+        for match in pattern.findall(text):
+            found.add(match)
+            if name == "s3_resource":
+                # Also index the standalone bucket name for exact bucket queries.
+                bucket = match.split("s3://", 1)[1].split("/", 1)[0]
+                if bucket:
+                    found.add(bucket)
+    return sorted(found)
