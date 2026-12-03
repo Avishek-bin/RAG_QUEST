@@ -1,1 +1,1 @@
-"""Keyword (FTS5/BM25)"""
+"""Keyword (FTS5/BM25), Vector and SQL Search"""
