@@ -82,7 +82,32 @@ export default function Sidebar({
             </button>
           </div>
 
-          
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="bg-slate-900 rounded p-2 border border-slate-800/80">
+              <div className="text-slate-400 text-[11px]">Dataset Files</div>
+              <div className="text-slate-100 font-semibold text-sm">
+                {datasetStats?.total_files ?? "—"}
+              </div>
+            </div>
+            <div className="bg-slate-900 rounded p-2 border border-slate-800/80">
+              <div className="text-slate-400 text-[11px]">SQLite Rows</div>
+              <div className="text-slate-100 font-semibold text-sm">
+                {datasetStats?.database?.total_rows?.toLocaleString() ?? "—"}
+              </div>
+            </div>
+            <div className="bg-slate-900 rounded p-2 border border-slate-800/80">
+              <div className="text-slate-400 text-[11px]">Indexed Chunks</div>
+              <div className="text-slate-100 font-semibold text-sm">
+                {docStatus?.total_chunks?.toLocaleString() ?? "0"}
+              </div>
+            </div>
+            <div className="bg-slate-900 rounded p-2 border border-slate-800/80">
+              <div className="text-slate-400 text-[11px]">FAISS Vectors</div>
+              <div className="text-slate-100 font-semibold text-sm">
+                {docStatus?.total_vectors?.toLocaleString() ?? "0"}
+              </div>
+            </div>
+          </div>
 
           {docStatus?.total_files === 0 && (
             <button
