@@ -57,3 +57,56 @@ def load_csv_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+
+
+def load_excel_file(file_path: Path) -> FileLoadResult:
+    """Load Excel (.xlsx/.xls) sheets via pandas if available."""
+    sha256 = compute_sha256(file_path)
+    records: List[IngestedRecord] = []
+
+    try:
+        import pandas as pd
+
+        sheets = pd.read_excel(file_path, sheet_name=None, dtype=str)
+        for sheet_name, df in sheets.items():
+            df = df.fillna("")
+            columns = list(df.columns)
+            for idx, row in df.iterrows():
+                row_num = int(idx) + 2
+                row_dict = {col: str(row[col]) for col in columns}
+                content = f"sheet={sheet_name} | " + " | ".join(
+                    f"{col}={val}" for col, val in row_dict.items() if val
+                )
+                records.append(
+                    IngestedRecord(
+                        source_id=f"excel:{file_path.name}:{sheet_name}:{row_num}",
+                        filename=file_path.name,
+                        filepath=str(file_path),
+                        source_type=SourceType.EXCEL,
+                        content=content,
+                        citation=f"[DOC: {file_path.name}#{sheet_name}:r{row_num}]",
+                        record_id=f"{sheet_name}:r{row_num}",
+                        line_number=row_num,
+                        metadata={"sheet": sheet_name, "columns": columns, "row": row_dict},
+                    ).ensure_entities()
+                )
+
+        return FileLoadResult(
+            filename=file_path.name,
+            filepath=str(file_path),
+            source_type=SourceType.EXCEL,
+            sha256=sha256,
+            status="ok",
+            records=records,
+        )
+    except Exception as exc:
+        logger.warning("Failed to parse Excel %s: %s", file_path, exc)
+        return FileLoadResult(
+            filename=file_path.name,
+            filepath=str(file_path),
+            source_type=SourceType.EXCEL,
+            sha256=sha256,
+            status="error",
+            error_message=str(exc),
+        )
