@@ -110,3 +110,18 @@ def load_excel_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+def load_tabular_files(folder: Path) -> List[FileLoadResult]:
+    """Load all CSV and Excel files in a folder."""
+    if not folder.is_dir():
+        return []
+    results: List[FileLoadResult] = []
+    for path in sorted(folder.iterdir()):
+        if not path.is_file():
+            continue
+        suffix = path.suffix.lower()
+        if suffix == ".csv":
+            results.append(load_csv_file(path))
+        elif suffix in (".xlsx", ".xls"):
+            results.append(load_excel_file(path))
+    return results
