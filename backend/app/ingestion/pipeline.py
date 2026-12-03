@@ -131,3 +131,58 @@ def _record_to_chunks(
         files_failed = 0
         telemetry_loaded = 0
         errors: List[str] = []
+
+
+        for result in load_results:
+            prev = manifest.get(result.filepath)
+            if (
+                not force
+                and prev is not None
+                and prev.status == "ok"
+                and prev.sha256 == result.sha256
+            ):
+                files_skipped += 1
+                continue
+
+            if result.status != "ok":
+                files_failed += 1
+                if result.error_message:
+                    errors.append(f"{result.filename}: {result.error_message}")
+                self.storage.store_file_chunks(result, [])
+                continue
+
+            chunks: List[Dict[str, Any]] = []
+            for rec in result.records:
+                chunks.extend(
+                    _record_to_chunks(
+                        rec,
+                        chunk_size=self.settings.chunk_size,
+                        chunk_overlap=self.settings.chunk_overlap,
+                    )
+                )
+
+            self.storage.store_file_chunks(result, chunks)
+            telemetry_loaded += self.storage.store_telemetry_records(result)
+            files_processed += 1
+
+        total_vectors = 0
+        if build_vectors:
+            vec_svc = self.vector_service or VectorSearchService(
+                index_dir=self.settings.faiss_index_dir,
+                storage=self.storage,
+            )
+            if files_processed > 0 or vec_svc.vector_count() == 0 or force:
+                total_vectors = vec_svc.rebuild_index()
+            else:
+                total_vectors = vec_svc.vector_count()
+
+        return IngestResponse(
+            status="ok" if files_failed == 0 else "partial",
+            files_processed=files_processed,
+            files_skipped=files_skipped,
+            files_failed=files_failed,
+            total_chunks_indexed=self.storage.count_chunks(),
+            total_vectors_indexed=total_vectors,
+            telemetry_rows_loaded=self.storage.count_telemetry_rows(),
+            errors=errors,
+        )
