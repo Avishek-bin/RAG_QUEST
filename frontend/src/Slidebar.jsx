@@ -46,7 +46,63 @@ export default function Sidebar({
         </button>
       </div>
 
-      
+      <div className="p-4 border-b border-slate-800 space-y-3 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-slate-400 flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5" />
+            Backend Status
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-full font-medium ${
+              healthOk
+                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+            }`}
+          >
+            {health?.status ? health.status.toUpperCase() : "CONNECTING"}
+          </span>
+        </div>
+
+        
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="flex items-center gap-1.5 px-1 pb-2 text-xs font-medium text-slate-400 uppercase tracking-wider">
+          <History className="w-3.5 h-3.5" />
+          Query History
+        </div>
+
+        {history.length === 0 ? (
+          <div className="text-xs text-slate-500 px-2 py-4 text-center border border-dashed border-slate-800 rounded-lg">
+            No investigations yet. Ask a question to begin.
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {history.map((item) => {
+              const active = item.investigation_id === activeInvestigationId;
+              return (
+                <button
+                  key={item.investigation_id}
+                  onClick={() => onSelectHistory(item.investigation_id)}
+                  className={`w-full text-left p-2.5 rounded-lg border transition-colors ${
+                    active
+                      ? "bg-indigo-600/15 border-indigo-500/40 text-slate-100"
+                      : "bg-slate-950/40 border-slate-800/80 text-slate-300 hover:bg-slate-800/60"
+                  }`}
+                >
+                  <div className="text-xs font-medium line-clamp-2">
+                    {item.question}
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{item.evidence_count} evidence</span>
+                    <span>{item.citation_count} citations</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </aside>
   );
 }
