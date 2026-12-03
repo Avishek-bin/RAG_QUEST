@@ -57,3 +57,45 @@ def extract_entities(text: str) -> List[str]:
                 if bucket:
                     found.add(bucket)
     return sorted(found)
+
+
+@dataclass(slots=True)
+class IngestedRecord:
+    """Normalized record emitted by any multi-format ingestion loader."""
+
+    source_id: str
+    filename: str
+    filepath: str
+    source_type: SourceType
+    content: str
+    citation: str
+    record_id: str
+    page_number: Optional[int] = None
+    line_number: Optional[int] = None
+    timestamp_utc: Optional[str] = None
+    entities: List[str] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    parsing_status: str = "ok"
+
+    def ensure_entities(self) -> "IngestedRecord":
+        """Populate entities from content + metadata values if not already set."""
+        if not self.entities:
+            combined = self.content
+            if self.metadata:
+                meta_text = " ".join(str(v) for v in self.metadata.values() if v is not None)
+                combined = f"{combined}\n{meta_text}"
+            self.entities = extract_entities(combined)
+        return self
+
+
+@dataclass(slots=True)
+class FileLoadResult:
+    """Outcome of loading a single file, including partial/error status."""
+
+    filename: str
+    filepath: str
+    source_type: SourceType
+    sha256: str
+    status: str  # ok | error
+    records: List[IngestedRecord] = field(default_factory=list)
+    error_message: Optional[str] = None
