@@ -85,3 +85,49 @@ def _record_to_chunks(
             }
         )
     return out
+
+
+    class IngestionPipeline:
+    """Coordinates hash-checked multi-format loading, FTS5/telemetry storage, and FAISS build."""
+
+    def __init__(
+        self,
+        settings: Optional[Settings] = None,
+        storage: Optional[StorageService] = None,
+        vector_service: Optional[VectorSearchService] = None,
+    ) -> None:
+        self.settings = settings or get_settings()
+        self.storage = storage or StorageService(self.settings.ingestion_db_path)
+        self.vector_service = vector_service
+
+    def _collect_load_results(self) -> List[FileLoadResult]:
+        ds: Path = self.settings.dataset_dir
+        results: List[FileLoadResult] = []
+        results.extend(load_pdfs(ds / "documents"))
+        results.extend(load_other_documents(ds / "documents"))
+        if (ds / "README.md").is_file():
+            results.append(load_text_doc_file(ds / "README.md"))
+        results.extend(load_emails(ds / "emails"))
+        results.extend(load_slack(ds / "slack"))
+        results.extend(load_tabular_files(ds / "logs"))
+        results.extend(load_json_logs(ds / "logs"))
+        results.extend(load_logs(ds / "logs"))
+        if self.settings.sqlite_db_path.is_file():
+            results.append(load_sqlite_records(self.settings.sqlite_db_path, include_rows=True))
+        return results
+
+    def run(self, force: bool = False, build_vectors: bool = True) -> IngestResponse:
+        """Ingest changed dataset files incrementally and optionally rebuild FAISS vectors."""
+        if not self.settings.dataset_dir.is_dir():
+            raise DatasetNotFoundError(
+                "Dataset directory not found", detail=str(self.settings.dataset_dir)
+            )
+
+        manifest = self.storage.get_file_manifest()
+        load_results = self._collect_load_results()
+
+        files_processed = 0
+        files_skipped = 0
+        files_failed = 0
+        telemetry_loaded = 0
+        errors: List[str] = []
