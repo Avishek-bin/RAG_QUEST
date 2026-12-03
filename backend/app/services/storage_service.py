@@ -232,4 +232,96 @@ class StorageService:
                     [(cid,) for cid in chunk_ids],
                 )
             conn.execute("DELETE FROM document_chunks WHERE filepath = ?", (filepath,))
-            
+
+    def store_file_chunks(
+        self,
+        load_result: FileLoadResult,
+        chunks: Sequence[Dict[str, Any]],
+    ) -> None:
+        """Persist file manifest and chunks + FTS5 rows atomically."""
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.connect() as conn:
+            existing_ids = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT chunk_id FROM document_chunks WHERE filepath = ?",
+                    (load_result.filepath,),
+                ).fetchall()
+            ]
+            if existing_ids:
+                conn.executemany(
+                    "DELETE FROM chunks_fts WHERE chunk_id = ?",
+                    [(cid,) for cid in existing_ids],
+                )
+                conn.execute(
+                    "DELETE FROM document_chunks WHERE filepath = ?",
+                    (load_result.filepath,),
+                )
+
+            if chunks:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO document_chunks (
+                        chunk_id, source_id, filename, filepath, source_type,
+                        record_id, citation, page_number, line_number, timestamp_utc,
+                        entities_json, metadata_json, content, embed_in_vector
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            c["chunk_id"],
+                            c["source_id"],
+                            c["filename"],
+                            c["filepath"],
+                            c["source_type"],
+                            c["record_id"],
+                            c["citation"],
+                            c["page_number"],
+                            c["line_number"],
+                            c["timestamp_utc"],
+                            json.dumps(c["entities"], ensure_ascii=False),
+                            json.dumps(c["metadata"], ensure_ascii=False),
+                            c["content"],
+                            1 if c["embed_in_vector"] else 0,
+                        )
+                        for c in chunks
+                    ],
+                )
+                conn.executemany(
+                    """
+                    INSERT INTO chunks_fts (
+                        chunk_id, content, citation, entities, filename, source_type
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            c["chunk_id"],
+                            c["content"],
+                            c["citation"],
+                            " ".join(c["entities"]),
+                            c["filename"],
+                            c["source_type"],
+                        )
+                        for c in chunks
+                    ],
+                )
+
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO ingested_files (
+                    filepath, filename, source_type, sha256,
+                    record_count, chunk_count, status, error_message, ingested_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    load_result.filepath,
+                    load_result.filename,
+                    load_result.source_type.value,
+                    load_result.sha256,
+                    len(load_result.records),
+                    len(chunks),
+                    load_result.status,
+                    load_result.error_message,
+                    now_iso,
+                ),
+            )           
