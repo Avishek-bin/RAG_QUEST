@@ -79,3 +79,97 @@ def validate_readonly_sql(sql: str, allowed_tables: Set[str]) -> str:
         )
 
     return cleaned
+
+class SQLSearchService:
+    """Read-only SQL runner against mwi_enterprise.db and telemetry tables."""
+
+    def __init__(
+        self,
+        enterprise_db_path: Optional[Path] = None,
+        telemetry_db_path: Optional[Path] = None,
+        max_rows: Optional[int] = None,
+        timeout_seconds: Optional[float] = None,
+    ) -> None:
+        settings = get_settings()
+        self.enterprise_db_path = enterprise_db_path or settings.sqlite_db_path
+        self.telemetry_db_path = telemetry_db_path or settings.ingestion_db_path
+        self.max_rows = max_rows or settings.sql_max_rows
+        self.timeout_seconds = timeout_seconds or settings.sql_timeout_seconds
+
+    def get_enterprise_schema_summary(self) -> str:
+        """Return compact human/LLM-readable schema of mwi_enterprise.db."""
+        schemas = inspect_sqlite_schema(self.enterprise_db_path)
+        lines = []
+        for s in schemas:
+            cols = ", ".join(f"{c['name']} ({c['type']})" for c in s.columns)
+            fks = ", ".join(
+                f"{fk['from_column']}->{fk['to_table']}.{fk['to_column']}"
+                for fk in s.foreign_keys
+            )
+            lines.append(f"- {s.table_name} ({s.row_count} rows): {cols}" + (f" | FK: {fks}" if fks else ""))
+        return "\n".join(lines)
+
+    def execute_query(
+        self,
+        sql: str,
+        params: Sequence[Any] = (),
+        target: str = "enterprise",
+    ) -> SQLQueryResult:
+        """Execute a validated read-only SELECT query with timeout and row-limit caps."""
+        if target == "enterprise":
+            db_path = self.enterprise_db_path
+            allowed = ENTERPRISE_TABLES
+        elif target == "telemetry":
+            db_path = self.telemetry_db_path
+            allowed = TELEMETRY_TABLES
+        else:
+            raise SQLSecurityError(f"Unknown database target: {target}")
+
+        validated_sql = validate_readonly_sql(sql, allowed)
+        if not db_path.is_file():
+            return SQLQueryResult(
+                database=target,
+                sql=validated_sql,
+                columns=[],
+                rows=[],
+                row_count=0,
+                error=f"Database file not found: {db_path.name}",
+            )
+
+        uri = f"file:{db_path.as_posix()}?mode=ro"
+        deadline = time.monotonic() + self.timeout_seconds
+
+        def _check_timeout() -> int:
+            return 1 if time.monotonic() > deadline else 0
+
+        try:
+            conn = sqlite3.connect(uri, uri=True, timeout=self.timeout_seconds)
+            conn.row_factory = sqlite3.Row
+            conn.set_progress_handler(_check_timeout, 10000)
+            try:
+                cursor = conn.execute(validated_sql, tuple(params))
+                fetched = cursor.fetchmany(self.max_rows + 1)
+                columns = [desc[0] for desc in (cursor.description or [])]
+            finally:
+                conn.close()
+
+            truncated = len(fetched) > self.max_rows
+            rows = [dict(r) for r in fetched[: self.max_rows]]
+            return SQLQueryResult(
+                database=target,
+                sql=validated_sql,
+                columns=columns,
+                rows=rows,
+                row_count=len(rows),
+                truncated=truncated,
+            )
+        except sqlite3.OperationalError as exc:
+            logger.warning("SQL execution error (%s): %s", target, exc)
+            return SQLQueryResult(
+                database=target,
+                sql=validated_sql,
+                columns=[],
+                rows=[],
+                row_count=0,
+                error=str(exc),
+            )
