@@ -90,3 +90,57 @@ def load_docx_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+
+        def load_text_doc_file(file_path: Path) -> FileLoadResult:
+    """Load Markdown (.md) or plain text (.txt) files preserving line ranges."""
+    sha256 = compute_sha256(file_path)
+    source_type = (
+        SourceType.MARKDOWN if file_path.suffix.lower() == ".md" else SourceType.TEXT
+    )
+    try:
+        raw = file_path.read_text(encoding="utf-8", errors="replace")
+        lines = raw.splitlines()
+        content = clean_text(raw)
+        if not content:
+            return FileLoadResult(
+                filename=file_path.name,
+                filepath=str(file_path),
+                source_type=source_type,
+                sha256=sha256,
+                status="ok",
+                records=[],
+            )
+
+        end_line = max(len(lines), 1)
+        citation = f"[DOC: {file_path.name}#L1-L{end_line}]"
+        record = IngestedRecord(
+            source_id=f"doc:{file_path.name}:L1-{end_line}",
+            filename=file_path.name,
+            filepath=str(file_path),
+            source_type=source_type,
+            content=content,
+            citation=citation,
+            record_id=f"{file_path.name}#L1-L{end_line}",
+            line_number=1,
+            metadata={"line_count": len(lines)},
+        ).ensure_entities()
+
+        return FileLoadResult(
+            filename=file_path.name,
+            filepath=str(file_path),
+            source_type=source_type,
+            sha256=sha256,
+            status="ok",
+            records=[record],
+        )
+    except Exception as exc:
+        logger.warning("Failed to parse text/markdown %s: %s", file_path, exc)
+        return FileLoadResult(
+            filename=file_path.name,
+            filepath=str(file_path),
+            source_type=source_type,
+            sha256=sha256,
+            status="error",
+            error_message=str(exc),
+        )
