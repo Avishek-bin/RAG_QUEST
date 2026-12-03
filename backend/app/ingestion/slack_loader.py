@@ -95,3 +95,15 @@ def load_slack(folder: Path) -> List[FileLoadResult]:
                 records=records,
             )
         ]
+    except Exception as exc:
+        logger.warning("Failed to parse Slack directory %s: %s", folder, exc)
+        return [
+            FileLoadResult(
+                filename=messages_path.name,
+                filepath=str(messages_path),
+                source_type=SourceType.SLACK,
+                sha256=sha256,
+                status="error",
+                error_message=str(exc),
+            )
+        ]
