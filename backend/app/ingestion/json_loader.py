@@ -92,3 +92,9 @@ def load_json_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+        def load_json_logs(folder: Path) -> List[FileLoadResult]:
+    """Load all .json log files in the given folder."""
+    if not folder.is_dir():
+        return []
+    return [load_json_file(path) for path in sorted(folder.glob("*.json"))]
