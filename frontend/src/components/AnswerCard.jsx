@@ -120,7 +120,27 @@ export default function AnswerCard({ investigation, onCitationClick }) {
           accentClass="text-sky-400"
           onCitationClick={onCitationClick}
         />
-        
+        <SectionList
+          title="Supporting Evidence"
+          icon={FileText}
+          items={answer.supporting_evidence}
+          accentClass="text-indigo-400"
+          onCitationClick={onCitationClick}
+        />
+        <SectionList
+          title="Inferences"
+          icon={Lightbulb}
+          items={answer.inferences}
+          accentClass="text-amber-400"
+          onCitationClick={onCitationClick}
+        />
+        <SectionList
+          title="Unknown / Unresolved Information"
+          icon={HelpCircle}
+          items={answer.unknown_information}
+          accentClass="text-slate-400"
+          onCitationClick={onCitationClick}
+        />
       </div>
 
       {citVal?.unverified_citations_removed?.length > 0 && (
