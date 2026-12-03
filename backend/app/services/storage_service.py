@@ -325,3 +325,242 @@ class StorageService:
                     now_iso,
                 ),
             )           
+
+              def store_telemetry_records(self, load_result: FileLoadResult) -> int:
+        """Load structured CSV/NDJSON/log records into dedicated telemetry tables."""
+        fname = load_result.filename
+        records = load_result.records
+        if not records:
+            return 0
+
+        with self.connect() as conn:
+            if fname == "gifting_events.csv":
+                conn.execute("DELETE FROM log_gifting_events")
+                conn.executemany(
+                    """
+                    INSERT INTO log_gifting_events (
+                        line_number, timestamp_utc, viewer_id, viewer_created_at,
+                        viewer_ip, creator_id, item_type, amount_inr
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            r.line_number,
+                            r.timestamp_utc,
+                            r.metadata["row"].get("viewer_id"),
+                            r.metadata["row"].get("viewer_created_at"),
+                            r.metadata["row"].get("viewer_ip"),
+                            r.metadata["row"].get("creator_id"),
+                            r.metadata["row"].get("item_type"),
+                            float(r.metadata["row"].get("amount_inr") or 0.0),
+                        )
+                        for r in records
+                    ],
+                )
+                return len(records)
+
+            if fname == "payment_gateway.csv":
+                conn.execute("DELETE FROM log_payment_gateway")
+                conn.executemany(
+                    """
+                    INSERT INTO log_payment_gateway (
+                        line_number, timestamp_utc, txn_id, gateway_ref,
+                        event_type, amount_inr, status, error_code
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            r.line_number,
+                            r.timestamp_utc,
+                            r.metadata["row"].get("txn_id"),
+                            r.metadata["row"].get("gateway_ref"),
+                            r.metadata["row"].get("event_type"),
+                            float(r.metadata["row"].get("amount_inr") or 0.0),
+                            r.metadata["row"].get("status"),
+                            r.metadata["row"].get("error_code") or "",
+                        )
+                        for r in records
+                    ],
+                )
+                return len(records)
+
+            if fname == "cloud_acl_audit.json":
+                conn.execute("DELETE FROM log_cloud_acl_audit")
+                rows_to_insert = []
+                for r in records:
+                    fields = r.metadata.get("fields", {})
+                    resource = str(fields.get("resource", ""))
+                    bucket = ""
+                    if "s3://" in resource:
+                        bucket = resource.split("s3://", 1)[1].split("/", 1)[0]
+                    rows_to_insert.append(
+                        (
+                            r.line_number,
+                            r.timestamp_utc,
+                            fields.get("actor_ip"),
+                            resource,
+                            bucket,
+                            fields.get("action"),
+                            fields.get("status"),
+                            fields.get("details"),
+                            " ".join(r.entities),
+                        )
+                    )
+                conn.executemany(
+                    """
+                    INSERT INTO log_cloud_acl_audit (
+                        line_number, timestamp_utc, actor_ip, resource,
+                        bucket_name, action, status, details, entities
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows_to_insert,
+                )
+                return len(rows_to_insert)
+
+            if fname.endswith(".log"):
+                conn.execute("DELETE FROM log_events WHERE filename = ?", (fname,))
+                conn.executemany(
+                    """
+                    INSERT INTO log_events (
+                        filename, line_number, timestamp_utc, tag,
+                        actor, target, ip, status, message, entities
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            fname,
+                            r.line_number or 0,
+                            r.timestamp_utc,
+                            r.metadata.get("tag"),
+                            r.metadata.get("actor") or r.metadata.get("emp_id"),
+                            r.metadata.get("target") or r.metadata.get("creator_id"),
+                            r.metadata.get("ip"),
+                            r.metadata.get("status"),
+                            r.content,
+                            " ".join(r.entities),
+                        )
+                        for r in records
+                    ],
+                )
+                return len(records)
+
+        return 0
+
+    def get_vector_candidate_chunks(self) -> List[Dict[str, Any]]:
+        """Fetch chunks flagged for FAISS vector embedding."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT chunk_id, source_id, filename, source_type, record_id,
+                       citation, page_number, line_number, timestamp_utc,
+                       entities_json, content
+                FROM document_chunks
+                WHERE embed_in_vector = 1
+                ORDER BY chunk_id
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_chunks_by_ids(self, chunk_ids: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """Lookup chunks by primary key list."""
+        if not chunk_ids:
+            return {}
+        placeholders = ",".join("?" for _ in chunk_ids)
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM document_chunks WHERE chunk_id IN ({placeholders})",
+                tuple(chunk_ids),
+            ).fetchall()
+        return {row["chunk_id"]: dict(row) for row in rows}
+
+    def get_preview(
+        self, filename: Optional[str] = None, citation: Optional[str] = None
+    ) -> Optional[DocumentPreviewResponse]:
+        """Retrieve a source preview by exact citation or filename."""
+        with self.connect() as conn:
+            row = None
+            if citation:
+                row = conn.execute(
+                    "SELECT * FROM document_chunks WHERE citation = ? LIMIT 1",
+                    (citation,),
+                ).fetchone()
+            if row is None and filename:
+                row = conn.execute(
+                    "SELECT * FROM document_chunks WHERE filename = ? ORDER BY page_number, line_number LIMIT 1",
+                    (filename,),
+                ).fetchone()
+            if row is None:
+                return None
+
+        return DocumentPreviewResponse(
+            filename=row["filename"],
+            source_type=row["source_type"],
+            citation=row["citation"],
+            page_number=row["page_number"],
+            line_number=row["line_number"],
+            timestamp_utc=row["timestamp_utc"],
+            entities=json.loads(row["entities_json"]),
+            content=row["content"],
+            metadata=json.loads(row["metadata_json"]),
+        )
+
+    def count_telemetry_rows(self) -> int:
+        """Sum total rows across telemetry tables."""
+        tables = (
+            "log_gifting_events",
+            "log_payment_gateway",
+            "log_cloud_acl_audit",
+            "log_events",
+        )
+        total = 0
+        with self.connect() as conn:
+            for tbl in tables:
+                total += int(conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0])
+        return total
+
+    def save_investigation(self, investigation: InvestigationResponse) -> None:
+        """Persist an investigation and its full audit payload."""
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO investigations (
+                    investigation_id, question, created_at, summary,
+                    evidence_count, citation_count, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    investigation.investigation_id,
+                    investigation.question,
+                    investigation.created_at,
+                    investigation.answer.summary,
+                    len(investigation.evidence),
+                    len(investigation.citations_used),
+                    investigation.model_dump_json(),
+                ),
+            )
+
+    def get_investigation(self, investigation_id: str) -> Optional[InvestigationResponse]:
+        """Fetch a persisted investigation by ID."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM investigations WHERE investigation_id = ?",
+                (investigation_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return InvestigationResponse.model_validate_json(row["payload_json"])
+
+    def list_history(self, limit: int = 50) -> List[ChatHistoryItem]:
+        """List recent investigations in reverse chronological order."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT investigation_id, question, summary, created_at,
+                       evidence_count, citation_count
+                FROM investigations
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [ChatHistoryItem(**dict(row)) for row in rows]
