@@ -57,3 +57,65 @@ function SectionList({ title, icon: Icon, items, accentClass, onCitationClick })
   );
 }
 
+export default function AnswerCard({ investigation, onCitationClick }) {
+  if (!investigation) return null;
+  const { answer, citation_validation: citVal, citations_used: citationsUsed } = investigation;
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+              {investigation.investigation_id}
+            </span>
+            <span className="text-xs text-slate-400">
+              {new Date(investigation.created_at).toLocaleString()}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+              Citation Accuracy: {Math.round((citVal?.citation_accuracy ?? 1) * 100)}% ({citationsUsed?.length ?? 0} verified)
+            </span>
+          </div>
+        </div>
+
+        <h2 className="text-base font-semibold text-white mb-2">
+          {investigation.question}
+        </h2>
+
+        <div className="text-sm text-slate-200 leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-lg p-3.5">
+          <TextWithCitations text={answer.summary} onCitationClick={onCitationClick} />
+        </div>
+      </div>
+
+      {answer.conflicts_detected?.length > 0 && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-950/20 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-400 mb-2">
+            <ShieldAlert className="w-4 h-4" />
+            Discrepancies & Policy Conflicts Detected
+          </div>
+          <ul className="space-y-1.5 text-sm text-rose-100">
+            {answer.conflicts_detected.map((c, idx) => (
+              <li key={idx}>
+                <TextWithCitations text={c} onCitationClick={onCitationClick} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      
+
+      {citVal?.unverified_citations_removed?.length > 0 && (
+        <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded-lg p-3">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Removed {citVal.unverified_citations_removed.length} unverified citation(s):{" "}
+            {citVal.unverified_citations_removed.join(", ")}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
