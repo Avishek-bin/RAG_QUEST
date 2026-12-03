@@ -105,7 +105,16 @@ export default function AnswerCard({ investigation, onCitationClick }) {
         </div>
       )}
 
-      
+      <div className="grid grid-cols-1 gap-3">
+        <SectionList
+          title="Verified Facts"
+          icon={CheckCircle2}
+          items={answer.verified_facts}
+          accentClass="text-emerald-400"
+          onCitationClick={onCitationClick}
+        />
+        
+      </div>
 
       {citVal?.unverified_citations_removed?.length > 0 && (
         <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded-lg p-3">
