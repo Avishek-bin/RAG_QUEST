@@ -1,1 +1,1 @@
-"""Embedding service"""
+"""Embedding service, structured answer and citations"""
