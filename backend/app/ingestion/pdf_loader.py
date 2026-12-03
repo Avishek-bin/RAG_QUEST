@@ -58,3 +58,9 @@ def load_pdf_file(file_path: Path) -> FileLoadResult:
             status="error",
             error_message=str(exc),
         )
+
+def load_pdfs(folder: Path) -> List[FileLoadResult]:
+    """Load all PDF files inside a directory."""
+    if not folder.is_dir():
+        return []
+    return [load_pdf_file(path) for path in sorted(folder.glob("*.pdf"))]
